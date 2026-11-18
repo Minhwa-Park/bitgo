@@ -66,7 +66,6 @@
   .reasons li span:first-child{font-weight:700;min-width:24px}
   .reasons time{color:var(--muted);font-size:11px;min-width:92px}
   details.note summary{cursor:pointer;color:var(--text);margin-top:16px;letter-spacing:.04em}
-  .botbox{border:1px dotted #444;border-radius:14px;padding:12px 14px;line-height:1.7;margin-bottom:12px;font-size:12px}
 </style>
 </head>
 <body>
@@ -106,17 +105,6 @@
     </div>
     <h4>신호 변화 기록 <span class="meta">(이 브라우저에만 저장)</span></h4>
     <ul id="wLog" class="reasons"><li class="meta">아직 기록이 없습니다.</li></ul>
-    <h4>푸시 알림 봇 (ntfy) <span class="meta" id="botMeta"></span></h4>
-    <div id="botBox" class="botbox">확인 중…</div>
-    <details class="note"><summary>알림 설정 방법 (GitHub Actions + ntfy 푸시)</summary>
-      <p>1. 휴대폰에 <b>ntfy</b> 앱을 설치합니다. (안드로이드: Play 스토어 또는 F-Droid, 아이폰: App Store)<br>
-      2. 남이 짐작하기 어려운 <b>주제 이름</b>을 만듭니다. 예: bitgo- 뒤에 랜덤 16자. 이 이름이 사실상 비밀번호이므로 남에게 알려 주지 마세요.<br>
-      3. ntfy 앱의 + 버튼으로 그 주제 이름을 구독합니다. (서버는 기본값 ntfy.sh)<br>
-      4. GitHub 저장소 Settings → Secrets and variables → Actions에 <b>NTFY_TOPIC</b> 이름으로 주제 이름을 등록합니다.<br>
-      5. <a href="https://github.com/Minhwa-Park/bitgo/actions" target="_blank" rel="noopener">Actions 탭</a> → wonyotti-alert → Run workflow에서 테스트를 체크하고 실행하면 휴대폰으로 테스트 알림이 옵니다.<br>
-      6. 이후 10분마다 자동으로 1시간봉을 분석하고, <b>롱 우위 또는 숏 우위로 바뀔 때만</b> 푸시 알림을 보냅니다. 만료되는 토큰이 없어서 따로 갱신할 일은 없습니다.</p>
-      <p>이 알림은 이 화면을 열어 두지 않아도 GitHub가 대신 실행합니다. 참고용 시뮬레이션이며 투자 권유가 아닙니다.</p>
-    </details>
     <details class="note"><summary>워뇨띠 매매 원칙 요약과 이 분석의 규칙 보기</summary>
       <p><b>알려진 원칙</b> (커뮤니티가 정리한 Q&amp;A 기준, 본인 확인 불가)<br>
       · 캔들과 거래량을 가장 신뢰하고, 보조지표는 참고만. 이평선은 기본 설정으로 추세 확인 때만 봄<br>
@@ -559,32 +547,6 @@ document.querySelectorAll('.tfbar button').forEach(b => b.addEventListener('clic
 }));
 renderWLog();
 
-/* ---------- 푸시 알림 봇 상태 (GitHub Actions가 기록한 alert/state.json) ---------- */
-const BOT_NAMES = { LONG: ['롱 우위', 'up'], SHORT: ['숏 우위', 'down'], WAIT: ['관망', ''] };
-async function loadBot() {
-  const box = document.getElementById('botBox'), meta = document.getElementById('botMeta');
-  try {
-    const r = await fetch('alert/state.json?t=' + Date.now(), { cache: 'no-store' });
-    if (!r.ok) throw new Error('HTTP ' + r.status);
-    const st = await r.json();
-    meta.textContent = '· ' + new Date().toLocaleTimeString('ko-KR') + ' 확인';
-    if (!st.verdict) {
-      box.innerHTML = '봇이 아직 한 번도 실행되지 않았습니다. GitHub의 <a href="https://github.com/Minhwa-Park/bitgo/actions" target="_blank" rel="noopener">Actions 탭</a>에서 wonyotti-alert를 확인하세요.';
-      return;
-    }
-    const [name, cls] = BOT_NAMES[st.verdict] || [st.verdict, ''];
-    const checked = st.lastCheck || null;
-    const days = checked ? Math.floor((Date.now() - Date.parse(checked)) / 86400000) : null;
-    let html = `봇이 마지막으로 기록한 <b>1시간봉</b> 판정: <b class="${cls}">${esc(name)}</b> <span class="meta">(시세 출처 ${esc(st.source || '-')})</span>`;
-    if (days === null) html += '<br><span class="meta">봇 점검 기록이 아직 없습니다.</span>';
-    else if (days >= 2) html += `<br><span class="err">봇이 멈춘 것 같습니다. 마지막 점검이 ${days}일 전입니다. Actions 탭을 확인하세요.</span>`;
-    else html += `<br><span class="meta">봇 정상 · 마지막 점검 ${esc(checked)}</span>`;
-    box.innerHTML = html;
-  } catch (e) {
-    box.innerHTML = '<span class="meta">봇 상태는 GitHub Pages 주소(minhwa-park.github.io/bitgo)에서 열었을 때 표시됩니다. 지금은 파일로 직접 열었거나 alert 파일이 아직 올라가지 않은 상태입니다.</span>';
-  }
-}
-
 /* ---------- 블록미디어 뉴스 ---------- */
 const FEED = 'https://www.blockmedia.co.kr/feed';
 async function fetchNews() {
@@ -637,8 +599,6 @@ initTvChart(state.wTf);
 refreshAll();
 loadWonyotti();
 setInterval(loadWonyotti, 15000);
-loadBot();
-setInterval(loadBot, 300000);
 setInterval(refreshPrices, PRICE_MS);
 setInterval(loadNews, NEWS_MS);
 setInterval(loadOnchain, NEWS_MS);
